@@ -46,6 +46,11 @@ on:
         required: false
         type: string
         default: ""
+      browser_tests:
+        description: Install Chrome so the HttpCase browser tests run instead of being skipped (odoo-ci.yml).
+        required: false
+        type: boolean
+        default: false
       lint_only_changed:
         description: On pull requests, lint only the changed files (for repositories with lint debt).
         required: false
@@ -114,6 +119,7 @@ jobs:
     with:
       odoo_version: ${{ inputs.odoo_version }}
       skip_modules: ${{ inputs.skip_modules }}
+      browser_tests: ${{ inputs.browser_tests }}
       ci_ref: ${{ inputs.ci_ref }}
     secrets:
       ENTERPRISE_TOKEN: ${{ secrets.ENTERPRISE_TOKEN }}

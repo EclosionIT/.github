@@ -44,6 +44,13 @@ on:
         required: false
         type: string
         default: ""
+      browser_tests:
+        description: >-
+          Install Google Chrome and websocket-client so the HttpCase browser tests (start_tour, browser_js)
+          run instead of being skipped. Adds about a minute to the tests job.
+        required: false
+        type: boolean
+        default: false
     secrets:
       ENTERPRISE_TOKEN:
         description: Token with read access to ENTERPRISE_REPO (optional).
@@ -150,6 +157,24 @@ jobs:
           if [ -f repo/requirements.txt ]; then install -r repo/requirements.txt; fi
           # shellcheck disable=SC2086
           if [ -n "$PYTHON_DEPS" ]; then install $PYTHON_DEPS; fi
+      - name: Browser for the HttpCase tours (Google Chrome + websocket-client)
+        if: inputs.browser_tests && steps.plan.outputs.modules != ''
+        run: |
+          set -euo pipefail
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends ca-certificates curl gnupg >/dev/null
+          # Google's Linux package signing key, checked against its published fingerprint before apt trusts it.
+          curl -fsSL https://dl.google.com/linux/linux_signing_key.pub -o /tmp/google.pub
+          grep -q '^fpr:::::::::EB4C1BFD4F042F6DDDCCEC917721F63BD38B4796:$' \
+            <<< "$(gpg --show-keys --with-colons /tmp/google.pub)"
+          gpg --dearmor -o /usr/share/keyrings/google-linux.gpg /tmp/google.pub
+          echo "deb [arch=amd64 signed-by=/usr/share/keyrings/google-linux.gpg] https://dl.google.com/linux/chrome/deb/ stable main" \
+            > /etc/apt/sources.list.d/google-chrome.list
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends google-chrome-stable >/dev/null
+          pip3 install --break-system-packages websocket-client 2>/dev/null || pip3 install websocket-client
+          google-chrome --version
       - name: Install modules and run their tests
         if: steps.plan.outputs.modules != ''
         env:
