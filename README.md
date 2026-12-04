@@ -54,6 +54,7 @@ ruleset: the set of checks behind it can change without touching the ruleset.
 | `pr_checks` | boolean | `true` | Run `odoo-pr.yml` (only on `pull_request` events). |
 | `tests` | boolean | `true` | Run `odoo-ci.yml`. |
 | `skip_modules` | string | `""` | Modules (comma or space separated) not to install and test on their own. |
+| `browser_tests` | boolean | `false` | Install Google Chrome and websocket-client so HttpCase browser tests (tours) run instead of being skipped. |
 | `lint_only_changed` | boolean | `false` | On pull requests, lint only the changed files (repositories with lint debt). |
 | `lint_skip_hooks` | string | `""` | pre-commit hook ids to skip, e.g. `"pylint_odoo"`. |
 | `python_version` | string | `"3.12"` | Python that runs pre-commit. |
@@ -110,7 +111,7 @@ jobs:
     secrets: inherit
 ```
 
-Inputs: `odoo_version` (required), `skip_modules` (`""`), `ci_ref` (`""`). Optional secret
+Inputs: `odoo_version` (required), `skip_modules` (`""`), `browser_tests` (`false`), `ci_ref` (`""`). Optional secret
 `ENTERPRISE_TOKEN`; with the variable `ENTERPRISE_REPO` (e.g. `odoo/enterprise`) the Enterprise addons are
 checked out at the series branch, otherwise only Community dependencies are available and modules that need
 Enterprise are skipped and listed in the summary.
