@@ -8,7 +8,8 @@
 #       uses: EclosionIT/.github/.github/workflows/odoo-ci.yml@v1
 #       with:
 #         odoo_version: "20.0"
-#       secrets: inherit
+#       secrets:
+#         ENTERPRISE_TOKEN: ${{ secrets.ENTERPRISE_TOKEN }}
 #
 # The scripts are checked out from the same commit as this workflow (job.workflow_sha), so a caller pinned
 # to a tag or a SHA never runs scripts from main.

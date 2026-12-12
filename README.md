@@ -100,7 +100,8 @@ Inputs: `odoo_version` (required), `title`, `versions`, `secrets_scan` (booleans
 
 ### `odoo-ci.yml`
 
-Unchanged for the existing callers:
+Pass the secrets explicitly (not `secrets: inherit`, which hands every secret of the caller to the
+workflow; zizmor flags it as `secrets-inherit`):
 
 ```yaml
 jobs:
@@ -108,7 +109,20 @@ jobs:
     uses: EclosionIT/.github/.github/workflows/odoo-ci.yml@v1
     with:
       odoo_version: "20.0"
-    secrets: inherit
+    secrets:
+      ENTERPRISE_TOKEN: ${{ secrets.ENTERPRISE_TOKEN }}
+```
+
+Callers follow `@v1` on purpose (see Versioning). For zizmor's `unpinned-uses`, allow that ref in the
+caller's `.github/zizmor.yml`, as `odoo-addons-template` does:
+
+```yaml
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        "EclosionIT/*": ref-pin
+        "*": hash-pin
 ```
 
 Inputs: `odoo_version` (required), `skip_modules` (`""`), `browser_tests` (`false`), `ci_ref` (`""`). Optional secret
