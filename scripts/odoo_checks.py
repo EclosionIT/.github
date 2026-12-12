@@ -61,7 +61,9 @@ def check_module(name, module_dir, odoo_version):
                     annotate("error", path, f"Python does not compile: {exc}")
             elif filename.endswith(".xml"):
                 try:
-                    ET.parse(path)
+                    # Only checks well-formedness of the repo's own module XML in CI; expat does not fetch
+                    # external entities and nothing parsed here comes from users.
+                    ET.parse(path)  # nosec B314  # nosemgrep: python.lang.security.use-defused-xml-parse.use-defused-xml-parse
                 except ET.ParseError as exc:
                     annotate("error", path, f"malformed XML: {exc}")
             elif filename.endswith(".csv"):
