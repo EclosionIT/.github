@@ -22,6 +22,12 @@
 #
 # Enterprise (optional): set the repository or organization variable ENTERPRISE_REPO (e.g. "odoo/enterprise")
 # and the secret ENTERPRISE_TOKEN with read access. Without them, only Community dependencies are used.
+#
+# Dependency repositories (optional): addon_repos lists other repositories whose modules the repository
+# depends on, e.g. "EclosionIT/eclo-dispersion" (ref = odoo_version unless "@ref" is given). Their modules
+# are installed when a tested module needs them, but their tests are not run. Private ones need the secret
+# ADDONS_TOKEN: a fine-grained token (or GitHub App token) of the owner organization with Contents: read-only
+# on those repositories. The token is only sent in the request to api.github.com, never written to disk.
 name: Odoo CI
 
 on:
@@ -52,9 +58,19 @@ on:
         required: false
         type: boolean
         default: false
+      addon_repos:
+        description: >-
+          Comma or space separated "owner/repo[@ref]" whose modules the repository depends on (ref defaults
+          to odoo_version). Added to the addons path; their modules are installed when needed, never tested.
+        required: false
+        type: string
+        default: ""
     secrets:
       ENTERPRISE_TOKEN:
         description: Token with read access to ENTERPRISE_REPO (optional).
+        required: false
+      ADDONS_TOKEN:
+        description: Token with Contents read-only on the private repositories in addon_repos (optional).
         required: false
 
 permissions: {}
@@ -132,10 +148,22 @@ jobs:
           token: ${{ secrets.ENTERPRISE_TOKEN }}
           path: enterprise
           persist-credentials: false
+      - name: Dependency repositories (addon_repos)
+        id: addon_repos
+        if: inputs.addon_repos != ''
+        env:
+          ADDON_REPOS: ${{ inputs.addon_repos }}
+          ADDONS_TOKEN: ${{ secrets.ADDONS_TOKEN }}
+          ODOO_VERSION: ${{ inputs.odoo_version }}
+        run: |
+          set -euo pipefail
+          paths=$(python3 .eclo-ci/scripts/odoo_addon_repos.py addon_repos "$ODOO_VERSION")
+          echo "paths=$paths" >> "$GITHUB_OUTPUT"
       - name: Test plan
         id: plan
         env:
           SKIP_MODULES: ${{ inputs.skip_modules }}
+          ADDON_REPOS_PATHS: ${{ steps.addon_repos.outputs.paths }}
         run: |
           core=$(python3 -c "import odoo.addons, os; print(','.join(p for p in odoo.addons.__path__ if os.path.isdir(p)))")
           extra="$core"

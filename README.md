@@ -55,6 +55,7 @@ ruleset: the set of checks behind it can change without touching the ruleset.
 | `tests` | boolean | `true` | Run `odoo-ci.yml`. |
 | `skip_modules` | string | `""` | Modules (comma or space separated) not to install and test on their own. |
 | `browser_tests` | boolean | `false` | Install Google Chrome and websocket-client so HttpCase browser tests (tours) run instead of being skipped. |
+| `addon_repos` | string | `""` | Repositories whose modules this one depends on, `owner/repo[@ref]` comma or space separated (ref defaults to `odoo_version`). See [Dependency repositories](#dependency-repositories-addon_repos). |
 | `lint_only_changed` | boolean | `false` | On pull requests, lint only the changed files (repositories with lint debt). |
 | `lint_skip_hooks` | string | `""` | pre-commit hook ids to skip, e.g. `"pylint_odoo"`. |
 | `python_version` | string | `"3.12"` | Python that runs pre-commit. |
@@ -64,6 +65,7 @@ ruleset: the set of checks behind it can change without touching the ruleset.
 | Secret | |
 | --- | --- |
 | `ENTERPRISE_TOKEN` | Optional. Read access to the repository in the variable `ENTERPRISE_REPO` (see `odoo-ci.yml`). |
+| `ADDONS_TOKEN` | Optional. Contents read-only on the private repositories in `addon_repos`. |
 
 ### `odoo-lint.yml`
 
@@ -125,10 +127,46 @@ rules:
         "*": hash-pin
 ```
 
-Inputs: `odoo_version` (required), `skip_modules` (`""`), `browser_tests` (`false`), `ci_ref` (`""`). Optional secret
+Inputs: `odoo_version` (required), `skip_modules` (`""`), `browser_tests` (`false`), `addon_repos` (`""`),
+`ci_ref` (`""`). Optional secret
 `ENTERPRISE_TOKEN`; with the variable `ENTERPRISE_REPO` (e.g. `odoo/enterprise`) the Enterprise addons are
 checked out at the series branch, otherwise only Community dependencies are available and modules that need
-Enterprise are skipped and listed in the summary.
+Enterprise are skipped and listed in the summary. Optional secret `ADDONS_TOKEN` for `addon_repos`.
+
+### Dependency repositories (`addon_repos`)
+
+For a repository whose modules depend on modules of another repository, e.g. `eclo-dispersion-bancos`
+and `eclo-dispersion-integraciones`, which need `eclo_dispersion` from `EclosionIT/eclo-dispersion`:
+
+```yaml
+jobs:
+  ci:
+    uses: EclosionIT/.github/.github/workflows/odoo-pipeline.yml@v1
+    with:
+      odoo_version: "19.0"
+      addon_repos: "EclosionIT/eclo-dispersion"  # same series branch; "EclosionIT/eclo-dispersion@19.0-x" for another ref
+    secrets:
+      ENTERPRISE_TOKEN: ${{ secrets.ENTERPRISE_TOKEN }}
+      ADDONS_TOKEN: ${{ secrets.ADDONS_TOKEN }}
+```
+
+- The `tests` job downloads each repository at the ref (default: `odoo_version`) as a tarball from the GitHub
+  API (`scripts/odoo_addon_repos.py`; the odoo image may lack git) and appends its addons paths after the
+  repository's own (a module of the repository wins over a copy there).
+- Their modules satisfy dependencies: a module of the repository that needs them is installed and tested,
+  and Odoo installs them along with it. Their own tests are **not** run (`--test-tags` lists only the
+  repository's modules), and their `external_dependencies.python` are installed when they are pulled in.
+- The step summary lists each repository with its ref, commit and modules. A malformed entry or a failed
+  download (missing ref, no access) fails the job; a repository without modules is only a warning (its
+  dependants are skipped and listed as missing, as before).
+- **Token.** Public repositories need none. For private ones pass `ADDONS_TOKEN`: a fine-grained personal
+  access token (or a GitHub App installation token) with resource owner **EclosionIT**, access to only the
+  dependency repositories, and the single repository permission **Contents: Read-only** (Metadata: read is
+  added automatically). Store it as an organization secret shared with the consumer repositories. The token
+  is only sent in the `Authorization` header to `api.github.com` (dropped on the redirect to the signed
+  download URL) and never written to disk, the equivalent of `persist-credentials: false`. A separate secret
+  from `ENTERPRISE_TOKEN` because that one belongs to another owner (`odoo/enterprise`), and a fine-grained
+  token reaches only one owner.
 
 ## Scripts and configs come from the same version as the workflow
 
