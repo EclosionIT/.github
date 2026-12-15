@@ -28,6 +28,8 @@
 # are installed when a tested module needs them, but their tests are not run. Private ones need the secret
 # ADDONS_TOKEN: a fine-grained token (or GitHub App token) of the owner organization with Contents: read-only
 # on those repositories. The token is only sent in the request to api.github.com, never written to disk.
+# Without ADDONS_TOKEN, the secret ADDONS_SSH_KEY (private key of a read-only deploy key) fetches them with
+# git over SSH instead (git and openssh-client are installed then); a deploy key reads only one repository.
 name: Odoo CI
 
 on:
@@ -71,6 +73,11 @@ on:
         required: false
       ADDONS_TOKEN:
         description: Token with Contents read-only on the private repositories in addon_repos (optional).
+        required: false
+      ADDONS_SSH_KEY:
+        description: >-
+          Private key of a read-only deploy key on the private repository in addon_repos (optional; used
+          only without ADDONS_TOKEN; a deploy key reads a single repository).
         required: false
 
 permissions: {}
@@ -154,9 +161,16 @@ jobs:
         env:
           ADDON_REPOS: ${{ inputs.addon_repos }}
           ADDONS_TOKEN: ${{ secrets.ADDONS_TOKEN }}
+          ADDONS_SSH_KEY: ${{ secrets.ADDONS_SSH_KEY }}
           ODOO_VERSION: ${{ inputs.odoo_version }}
         run: |
           set -euo pipefail
+          if [ -n "$ADDONS_SSH_KEY" ] && [ -z "$ADDONS_TOKEN" ]; then
+            # The odoo image has neither git nor ssh; only needed for the deploy key path.
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends git openssh-client >/dev/null
+          fi
           paths=$(python3 .eclo-ci/scripts/odoo_addon_repos.py addon_repos "$ODOO_VERSION")
           echo "paths=$paths" >> "$GITHUB_OUTPUT"
       - name: Test plan

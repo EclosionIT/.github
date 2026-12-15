@@ -66,6 +66,7 @@ ruleset: the set of checks behind it can change without touching the ruleset.
 | --- | --- |
 | `ENTERPRISE_TOKEN` | Optional. Read access to the repository in the variable `ENTERPRISE_REPO` (see `odoo-ci.yml`). |
 | `ADDONS_TOKEN` | Optional. Contents read-only on the private repositories in `addon_repos`. |
+| `ADDONS_SSH_KEY` | Optional. Private key of a read-only deploy key on the private repository in `addon_repos`; used only without `ADDONS_TOKEN`. |
 
 ### `odoo-lint.yml`
 
@@ -131,7 +132,8 @@ Inputs: `odoo_version` (required), `skip_modules` (`""`), `browser_tests` (`fals
 `ci_ref` (`""`). Optional secret
 `ENTERPRISE_TOKEN`; with the variable `ENTERPRISE_REPO` (e.g. `odoo/enterprise`) the Enterprise addons are
 checked out at the series branch, otherwise only Community dependencies are available and modules that need
-Enterprise are skipped and listed in the summary. Optional secret `ADDONS_TOKEN` for `addon_repos`.
+Enterprise are skipped and listed in the summary. Optional secrets `ADDONS_TOKEN` or `ADDONS_SSH_KEY` for
+`addon_repos`.
 
 ### Dependency repositories (`addon_repos`)
 
@@ -147,12 +149,14 @@ jobs:
       addon_repos: "EclosionIT/eclo-dispersion"  # same series branch; "EclosionIT/eclo-dispersion@19.0-x" for another ref
     secrets:
       ENTERPRISE_TOKEN: ${{ secrets.ENTERPRISE_TOKEN }}
-      ADDONS_TOKEN: ${{ secrets.ADDONS_TOKEN }}
+      ADDONS_SSH_KEY: ${{ secrets.ADDONS_SSH_KEY }}  # or ADDONS_TOKEN: ${{ secrets.ADDONS_TOKEN }}
 ```
 
-- The `tests` job downloads each repository at the ref (default: `odoo_version`) as a tarball from the GitHub
-  API (`scripts/odoo_addon_repos.py`; the odoo image may lack git) and appends its addons paths after the
-  repository's own (a module of the repository wins over a copy there).
+- The `tests` job fetches each repository at the ref (default: `odoo_version`; a branch, tag or commit sha)
+  (`scripts/odoo_addon_repos.py`) and appends its addons paths after the repository's own (a module of the
+  repository wins over a copy there). With `ADDONS_TOKEN` (or no secret, for public repositories) it
+  downloads a tarball from the GitHub API; with only `ADDONS_SSH_KEY` it installs git and openssh-client in
+  the odoo container and does a shallow `git fetch` over SSH.
 - Their modules satisfy dependencies: a module of the repository that needs them is installed and tested,
   and Odoo installs them along with it. Their own tests are **not** run (`--test-tags` lists only the
   repository's modules), and their `external_dependencies.python` are installed when they are pulled in.
@@ -167,6 +171,14 @@ jobs:
   download URL) and never written to disk, the equivalent of `persist-credentials: false`. A separate secret
   from `ENTERPRISE_TOKEN` because that one belongs to another owner (`odoo/enterprise`), and a fine-grained
   token reaches only one owner.
+- **Deploy key (`ADDONS_SSH_KEY`).** The alternative when no token can be issued: generate an ed25519 key,
+  add its public key as a **read-only** deploy key on the dependency repository and store the private key
+  as an organization secret `ADDONS_SSH_KEY` shared with the consumer repositories. Used only when
+  `ADDONS_TOKEN` is empty. The key is written with mode 0600 to a temporary directory that is removed when
+  the step ends (also on failure), never printed, and GitHub's SSH host keys are pinned in the script
+  (`StrictHostKeyChecking=yes`). **Limitation:** a deploy key reads only the one repository it is added to
+  (GitHub refuses the same key on a second repository), so with several private dependency repositories use
+  `ADDONS_TOKEN` (or a GitHub App installation token) instead.
 
 ## Scripts and configs come from the same version as the workflow
 
