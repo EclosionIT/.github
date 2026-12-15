@@ -7,6 +7,10 @@ modules listed, so a module that needs Enterprise does not break CI when there i
 Usage: python3 odoo_test_plan.py <repo_root> <extra_addons_path>[,<extra_addons_path>...]
 Optional: SKIP_MODULES (environment, comma or space separated) lists modules of the repository that are not
 installed nor tested on their own (they are still installed when a tested module depends on them).
+Optional: ADDON_REPOS_PATHS (environment, comma separated) are the addons paths of the dependency repositories
+(odoo-ci.yml input addon_repos). Their modules satisfy dependencies and are installed when a tested module
+needs them, but they are never tested; their external_dependencies.python are installed when they are in the
+dependency tree of a tested module.
 Writes `modules` (comma separated), `addons_path` and `python_deps` (pip names of the
 external_dependencies.python of the tested modules, as Odoo.sh installs them) to $GITHUB_OUTPUT and a report
 to the step summary.
@@ -43,9 +47,11 @@ def available_modules(paths):
 def main():
     root = sys.argv[1]
     extra = [path for path in sys.argv[2].split(",") if path]
+    dependency_paths = [os.path.abspath(p) for p in os.environ.get("ADDON_REPOS_PATHS", "").split(",") if p]
     repo_modules = find_modules(root)
     repo_paths = addons_paths(repo_modules)
-    available = available_modules(extra + repo_paths)
+    # Dependency repositories go last: a module of the repository itself always wins over a copy there.
+    available = available_modules(extra + repo_paths + dependency_paths)
 
     manifests = {}
 
@@ -87,12 +93,26 @@ def main():
         else:
             testable.append(name)
 
+    def dependency_tree(name, seen):
+        if name not in seen and name in available and manifest(name) is not None:
+            seen.add(name)
+            for dependency in manifest(name).get("depends", []) or []:
+                dependency_tree(dependency, seen)
+        return seen
+
+    # Python dependencies of the tested modules and of the dependency-repository modules they pull in
+    # (core and Enterprise modules are covered by the image).
+    from_dependency_repos = {name for name, path in available.items()
+                             if os.path.dirname(os.path.abspath(path)) in dependency_paths}
     python_deps = set()
+    needed = set()
     for name in testable:
+        needed |= {name} | (dependency_tree(name, set()) & from_dependency_repos)
+    for name in sorted(needed):
         for dependency in (manifest(name).get("external_dependencies", {}) or {}).get("python", []) or []:
             python_deps.add(PIP_NAMES.get(dependency, dependency))
 
-    addons_path = ",".join(extra + repo_paths)
+    addons_path = ",".join(extra + repo_paths + dependency_paths)
     output = os.environ.get("GITHUB_OUTPUT")
     if output:
         with open(output, "a", encoding="utf-8") as handle:

@@ -51,6 +51,13 @@ on:
         required: false
         type: boolean
         default: false
+      addon_repos:
+        description: >-
+          Comma or space separated "owner/repo[@ref]" whose modules the repository depends on (ref defaults
+          to odoo_version); installed when needed, never tested (odoo-ci.yml).
+        required: false
+        type: string
+        default: ""
       lint_only_changed:
         description: On pull requests, lint only the changed files (for repositories with lint debt).
         required: false
@@ -79,6 +86,9 @@ on:
     secrets:
       ENTERPRISE_TOKEN:
         description: Token with read access to the repository in the variable ENTERPRISE_REPO (optional).
+        required: false
+      ADDONS_TOKEN:
+        description: Token with Contents read-only on the private repositories in addon_repos (optional).
         required: false
 
 permissions: {}
@@ -120,9 +130,11 @@ jobs:
       odoo_version: ${{ inputs.odoo_version }}
       skip_modules: ${{ inputs.skip_modules }}
       browser_tests: ${{ inputs.browser_tests }}
+      addon_repos: ${{ inputs.addon_repos }}
       ci_ref: ${{ inputs.ci_ref }}
     secrets:
       ENTERPRISE_TOKEN: ${{ secrets.ENTERPRISE_TOKEN }}
+      ADDONS_TOKEN: ${{ secrets.ADDONS_TOKEN }}
 
   result:
     name: result
