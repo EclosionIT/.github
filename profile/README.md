@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  Software development, AI, IT consulting and Odoo implementation for companies in Colombia and Latin America.
+  We build custom software, integrate systems through APIs and AI, and implement Odoo ERP for companies in Colombia and Latin America.
 </p>
 
 ## What we do
@@ -30,7 +30,8 @@
 
 - **Website**: [www.eclosionit.com](https://www.eclosionit.com)
 - **Address**: Calle 98 A # 51-37, Oficina 302, Bogotá D.C., Colombia
+- **Email**: [info@eclosionit.com](mailto:info@eclosionit.com)
 - **Phone / WhatsApp**: [+57 300 615 7593](https://wa.me/573006157593)
-- **LinkedIn**: [Eclosion IT](https://www.linkedin.com/company/eclosionit/) · **Instagram**: [@eclosionit](https://www.instagram.com/eclosionit/)
+- **LinkedIn**: [Eclosion IT](https://www.linkedin.com/company/eclosionit/) · **Instagram**: [@eclosionit](https://www.instagram.com/eclosionit/) · **YouTube**: [@EclosionIT](https://www.youtube.com/@EclosionIT) · **Odoo partner**: [Eclosion IT](https://www.odoo.com/es/partners/eclosion-sas-6523085)
 
-<sub>ECLOSION S.A.S. · NIT 830.136.430-1 · Since 2004.</sub>
+<sub>ECLOSION IT® es marca registrada de ECLOSION S.A.S. · NIT 830.136.430-1 · Since 2004.</sub>
